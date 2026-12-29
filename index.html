@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>東森自然美 2027 NPD 產品進度與甘特圖 v8.6</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS for .xlsx backup import -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <!-- Inter + Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-canvas: #F8F9FA;
+      --surface: #FFFFFF;
+      --border: #E2E8F0;
+      --text-main: #2D3748;
+      --text-muted: #718096;
+
+      /* 柔和護眼莫蘭迪色系 */
+      --soft-blue: #5B82B8;
+      --soft-blue-dark: #4A6D9C;
+      --soft-blue-bg: #EEF3F9;
+
+      --sage: #5F9E7E;
+      --sage-bg: #EFF6F2;
+
+      --apricot: #D4955A;
+      --apricot-bg: #FAF3EB;
+
+      --rose: #C96D75;
+      --rose-bg: #F9EFF0;
+
+      --lavender: #7C73A8;
+      --lavender-bg: #F2F0F7;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background-color: var(--bg-canvas);
+      color: var(--text-main);
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    /* 純白實心頂部導覽列（禁止 backdrop-filter: blur） */
+    .topbar {
+      background: #FFFFFF;
+      border-bottom: 1px solid var(--border);
+      z-index: 500;
+    }
+
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+    .timeline-grid {
+      background-image: linear-gradient(to right, #ECEFF3 1px, transparent 1px);
+    }
+
+    /* 零模糊、清晰銳利遮罩層與右側抽屜 */
+    #drawer-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(45, 55, 72, 0.24);
+      z-index: 900;
+      display: none;
+    }
+    #drawer-overlay.open { display: block; }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 380px;
+      max-width: 92vw;
+      background: #FFFFFF;
+      border-left: 1px solid #DCE0E5;
+      box-shadow: -8px 0 28px rgba(45, 55, 72, 0.10);
+      z-index: 1000;
+      overflow-y: auto;
+      transform: translateX(100%);
+      transition: transform 0.22s ease;
+    }
+    .drawer.open { transform: translateX(0); }
+
+    .drop-active {
+      border-color: var(--soft-blue) !important;
+      background-color: var(--soft-blue-bg) !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== 頂部純白實心導覽列 ==================== -->
+  <header class="topbar sticky top-0">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl text-white font-extrabold text-sm flex items-center justify-center shrink-0" style="background: linear-gradient(135deg, #4A6D9C, #5B82B8);">
+          NB
+        </div>
+        <div class="hidden sm:block min-w-0">
+          <div class="font-bold text-[15px] text-[#2D3748] tracking-tight truncate">東森自然美 2027 NPD</div>
+          <div class="text-[11px] text-[#718096] -mt-0.5">v8.6 · Google Sheets 雲端同步正式版</div>
+        </div>
+      </div>
+
+      <!-- 4 Main Tabs -->
+      <nav class="flex items-center bg-[#F1F3F6] p-1 rounded-xl border border-[#E2E8F0] overflow-x-auto max-w-full" role="tablist">
+        <button data-tab="overview" onclick="switchTab('overview')" class="tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-all">主管總覽</button>
+        <button data-tab="table" onclick="switchTab('table')" class="tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-all">新品總表</button>
+        <button data-tab="gantt" onclick="switchTab('gantt')" class="tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-all">開發甘特圖</button>
+        <button data-tab="assets" onclick="switchTab('assets')" class="tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-all">素材進度</button>
+      </nav>
+
+      <!-- Cloud Sync & Settings -->
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="cloudStatusBadge" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-[#E2E8F0] bg-[#F8F9FA] text-[#718096] whitespace-nowrap">
+          ☁️ 尚未綁定 API
+        </span>
+        <button id="btnCloudSync" onclick="handleCloudSyncClick()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition whitespace-nowrap" style="background:#EFF6F2;color:#4B8266;border-color:#CFE2D8;">
+          🔄 雲端同步
+        </button>
+        <button onclick="openSettingsDrawer()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white transition whitespace-nowrap" style="background:#5B82B8;" onmouseover="this.style.background='#4A6D9C'" onmouseout="this.style.background='#5B82B8'">
+          ⚙️ 排程微調
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- ① 主管總覽 -->
+    <section id="view-overview" class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-[#2D3748] tracking-tight">主管總覽 · 關鍵里程碑與入庫時間</h1>
+          <p id="overviewSubtitle" class="text-sm text-[#718096] mt-1">基準今日：2026/12/30｜聚焦預計入庫時間、急單提醒與三測全免快速品項。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs font-medium">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border" style="background:#F9EFF0;color:#C96D75;border-color:#EAD0D2;"><span class="w-2 h-2 rounded-full" style="background:#C96D75;"></span>急單 / 卡關</span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border" style="background:#FAF3EB;color:#B57A42;border-color:#EBD8C3;"><span class="w-2 h-2 rounded-full" style="background:#D4955A;"></span>TBC 待確認</span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border" style="background:#EFF6F2;color:#4B8266;border-color:#CFE2D8;"><span class="w-2 h-2 rounded-full" style="background:#5F9E7E;"></span>已完成 / 免測</span>
+        </div>
+      </div>
+
+      <div id="kpiGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-base font-bold text-[#2D3748] flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full" style="background:#5B82B8;"></span>
+            即將入庫時間軸 · 關鍵品項看板
+          </h2>
+          <button onclick="switchTab('table')" class="text-xs font-semibold hover:underline" style="color:#5B82B8;">前往新品總表檢視全部 →</button>
+        </div>
+        <div id="milestoneBoard" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-base font-bold text-[#2D3748]">通路摘要矩陣</h2>
+          <span class="text-xs text-[#718096]">點擊任一通路卡片跳轉至新品總表篩選</span>
+        </div>
+        <div id="channelGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- ② 新品總表 -->
+    <section id="view-table" class="hidden space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-[#2D3748] tracking-tight">2027 全通路新品總表</h1>
+          <p class="text-sm text-[#718096] mt-1">極簡 6 欄呈現；點擊任一列可滑出右側快改抽屜，調整 PM/RD、三態變動度與檢核點。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="handleCloudSyncClick()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition" style="background:#EFF6F2;color:#4B8266;border-color:#CFE2D8;">
+            🔄 從 Google Sheets 同步
+          </button>
+          <button onclick="document.getElementById('xlsxFileInput').click()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white transition" style="background:#5B82B8;" onmouseover="this.style.background='#4A6D9C'" onmouseout="this.style.background='#5B82B8'">
+            ⬆ 備援匯入 .xlsx
+          </button>
+          <input id="xlsxFileInput" type="file" accept=".xlsx,.xls,.csv,.tsv" class="hidden" onchange="handleFileSelect(event)" />
+        </div>
+      </div>
+
+      <div id="dropZone" class="border-2 border-dashed border-[#D6DBE2] rounded-xl bg-white px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-[#718096] transition cursor-pointer" onclick="document.getElementById('xlsxFileInput').click()">
+        <span>備援上傳：可將 <strong class="text-[#2D3748]">2027年新品開發總表 (.xlsx)</strong> 拖曳至此處直接解析；日常建議使用右上角「🔄 雲端同步」。</span>
+        <span class="hidden sm:inline-block px-2 py-0.5 rounded-md bg-[#F1F3F6] text-[#4A5568] font-semibold shrink-0">智慧文字判定</span>
+      </div>
+
+      <div class="bg-white border border-[#E2E8F0] rounded-xl p-3 flex flex-wrap items-center gap-2.5">
+        <input id="filterSearch" type="text" placeholder="搜尋品項、料號、備註、代工廠..." oninput="renderTable()" class="flex-1 min-w-[200px] px-3 py-1.5 text-sm border border-[#E2E8F0] rounded-lg text-[#2D3748] focus:outline-none focus:ring-2 focus:ring-[#5B82B8]/25 focus:border-[#5B82B8]" />
+        <select id="filterChannel" onchange="onTableFilterChange()" class="px-3 py-1.5 text-sm border border-[#E2E8F0] rounded-lg bg-white text-[#2D3748]"></select>
+        <select id="filterPM" onchange="renderTable()" class="px-3 py-1.5 text-sm border border-[#E2E8F0] rounded-lg bg-white text-[#2D3748]"></select>
+        <select id="filterRD" onchange="renderTable()" class="px-3 py-1.5 text-sm border border-[#E2E8F0] rounded-lg bg-white text-[#2D3748]"></select>
+        <button id="pillTBC" onclick="toggleQuickPill('tbc')" class="px-3 py-1.5 rounded-full text-xs font-bold border transition" style="background:#FAF3EB;color:#B57A42;border-color:#EBD8C3;">⚠ 只看 TBC / 卡關</button>
+        <button id="pillExempt" onclick="toggleQuickPill('exempt')" class="px-3 py-1.5 rounded-full text-xs font-bold border transition" style="background:#EFF6F2;color:#4B8266;border-color:#CFE2D8;">⚡ 只看三測全免</button>
+        <span id="tableCount" class="ml-auto text-xs font-semibold text-[#718096] tabular"></span>
+      </div>
+
+      <div class="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[780px]">
+            <thead>
+              <tr class="bg-[#F8F9FA] border-b border-[#E2E8F0] text-[12px] font-bold text-[#718096] uppercase tracking-wider">
+                <th class="py-3 px-4 min-w-[260px]">品項</th>
+                <th class="py-3 px-4">通路</th>
+                <th class="py-3 px-4">目標交期 / 上市月</th>
+                <th class="py-3 px-4">PM / RD</th>
+                <th class="py-3 px-4 min-w-[160px]">進度</th>
+                <th class="py-3 px-4">狀態 / 變動度</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody" class="divide-y divide-[#EFF1F4] text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ③ 開發甘特圖 -->
+    <section id="view-gantt" class="hidden space-y-4">
+      <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <select id="ganttSkuSelect" onchange="onSelectGanttSku(this.value)" class="min-w-[260px] max-w-full px-3.5 py-2 text-sm font-bold border border-[#D6DBE2] rounded-xl bg-white text-[#2D3748] focus:outline-none focus:ring-2 focus:ring-[#5B82B8]/25"></select>
+          <span id="ganttModeBadge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-[#E2E8F0] text-[#4A5568]"></span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex bg-[#F1F3F6] p-1 rounded-xl border border-[#E2E8F0]">
+            <button id="modeSummaryBtn" onclick="setGanttDetailMode(false)" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition">主管摘要（折疊階段）</button>
+            <button id="modeDetailBtn" onclick="setGanttDetailMode(true)" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition">商開細部（全部展開）</button>
+          </div>
+          <button onclick="openSettingsDrawer()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition" style="background:#EEF3F9;color:#4A6D9C;border-color:#CDDCEE;">
+            ⚙️ 排程微調
+          </button>
+        </div>
+      </div>
+
+      <!-- 關鍵資訊摘要條（取消假開案日，聚焦今日→上市剩餘天數與三測狀態） -->
+      <div id="ganttMilestones" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+
+      <!-- Gantt Chart -->
+      <div class="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <div id="ganttContainer" class="min-w-[1000px]"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ④ 素材進度（完全獨立） -->
+    <section id="view-assets" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-[#2D3748] tracking-tight">素材進度 · 上市前行銷準備 (Bucket 7)</h1>
+          <p class="text-sm text-[#718096] mt-1">獨立追蹤產品簡報、商說簡報、文案審核、棚拍/KV 主視覺，區分已完成／進行中／待啟動。</p>
+        </div>
+        <div class="inline-flex bg-[#F1F3F6] p-1 rounded-xl border border-[#E2E8F0]">
+          <button id="assetModeBoard" onclick="setAssetViewMode('board')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition">全通路素材看板</button>
+          <button id="assetModeGantt" onclick="setAssetViewMode('gantt')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition">單品素材時程</button>
+        </div>
+      </div>
+
+      <div id="assetBoardView" class="space-y-4"></div>
+
+      <div id="assetGanttView" class="hidden space-y-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <select id="assetSkuSelect" onchange="onSelectGanttSku(this.value)" class="min-w-[260px] px-3.5 py-2 text-sm font-bold border border-[#D6DBE2] rounded-xl bg-white text-[#2D3748]"></select>
+          <span id="assetAnchorLabel" class="text-xs font-semibold px-3 py-1.5 rounded-full border" style="background:#EEF3F9;color:#4A6D9C;border-color:#CDDCEE;"></span>
+        </div>
+        <div class="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <div id="assetGanttBox" class="min-w-[900px]"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 遮罩層（無 blur） ==================== -->
+  <div id="drawer-overlay" onclick="closeAllDrawers()"></div>
+
+  <!-- ==================== 右側抽屜 1：單品快改抽屜 ==================== -->
+  <aside id="skuDrawer" class="drawer flex flex-col">
+    <div class="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F8F9FA] shrink-0">
+      <div class="min-w-0 pr-3">
+        <div id="sdChannel" class="text-[11px] font-bold uppercase tracking-wider" style="color:#5B82B8;"></div>
+        <h2 id="sdTitle" class="text-[15px] font-extrabold text-[#2D3748] truncate mt-0.5"></h2>
+      </div>
+      <button onclick="closeAllDrawers()" class="w-8 h-8 rounded-lg border border-[#E2E8F0] bg-white text-[#718096] hover:bg-[#F1F3F6] font-bold">✕</button>
+    </div>
+
+    <div class="p-5 flex-1 overflow-y-auto space-y-4">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-[#4A5568] mb-1">負責 PM</label>
+          <select id="sdPM" class="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg bg-white text-[#2D3748]" onchange="saveSkuDrawerField('pm', this.value)"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-[#4A5568] mb-1">負責 RD</label>
+          <select id="sdRD" class="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg bg-white text-[#2D3748]" onchange="saveSkuDrawerField('rd', this.value)"></select>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-[#4A5568] mb-1">配方 / 瓶器變動度（連動甘特圖三測）</label>
+        <select id="sdChangeType" class="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg bg-white text-[#2D3748]" onchange="saveSkuDrawerField('changeType', this.value)">
+          <option value="new_all">全新配方 + 新瓶器（三測必跑）</option>
+          <option value="existing_formula">既有配方 + 新瓶器（僅 30 天瓶測）</option>
+          <option value="existing_both">既有配方 + 既有瓶器（⚡ 三測全免）</option>
+        </select>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-[#4A5568] mb-1">生產模式</label>
+          <select id="sdMode" class="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg bg-white text-[#2D3748]" onchange="saveSkuDrawerField('mode', this.value)">
+            <option value="inhouse">🏭 廠內自產</option>
+            <option value="oem">🤝 委外代工</option>
+            <option value="tbd">待確認</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-[#4A5568] mb-1">專案狀態</label>
+          <select id="sdStatus" class="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg bg-white text-[#2D3748]" onchange="saveSkuDrawerField('status', this.value)">
+            <option value="normal">正常</option>
+            <option value="tbc">TBC 待確認</option>
+            <option value="blocked">🔥 急單 / 卡關</option>
+            <option value="hold">暫緩</option>
+            <option value="done">已完成</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-[#4A5568] mb-1">目標交期 / 上市月</label>
+          <input id="sdLaunch" type="text" placeholder="如 2027/4" class="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg text-[#2D3748]" onchange="saveSkuDrawerField('launch', this.value)" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-[#4A5568] mb-1">目標入庫日 (錨點)</label>
+          <input id="sdAnchorDate" type="date" class="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg text-[#2D3748]" onchange="saveSkuDrawerField('anchorDate', this.value)" />
+        </div>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <label class="text-xs font-bold text-[#2D3748]">M–V 平行檢核區（點擊切換）</label>
+          <span class="text-[11px] text-[#718096]">V / TBC / 空白</span>
+        </div>
+        <div id="sdChecksGrid" class="grid grid-cols-2 gap-2"></div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-[#4A5568] mb-1">備註 / 進度 / 待辦</label>
+        <textarea id="sdNote" rows="4" class="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg text-[#2D3748] focus:outline-none focus:ring-2 focus:ring-[#5B82B8]/25" onchange="saveSkuDrawerField('note', this.value)"></textarea>
+      </div>
+    </div>
+
+    <div class="px-5 py-3.5 border-t border-[#E2E8F0] bg-[#F8F9FA] flex items-center justify-between gap-2 shrink-0">
+      <button onclick="jumpFromDrawerTo('gantt')" class="flex-1 px-3 py-2 rounded-lg text-xs font-bold text-white transition" style="background:#5B82B8;" onmouseover="this.style.background='#4A6D9C'" onmouseout="this.style.background='#5B82B8'">查看開發甘特圖 →</button>
+      <button onclick="jumpFromDrawerTo('assets')" class="flex-1 px-3 py-2 rounded-lg text-xs font-bold border border-[#E2E8F0] bg-white text-[#2D3748] hover:bg-[#F8F9FA] transition">查看素材進度 →</button>
+    </div>
+  </aside>
+
+  <!-- ==================== 右側抽屜 2：⚙️ 排程微調 + ☁️ 雲端連線 ==================== -->
+  <aside id="settingsDrawer" class="drawer flex flex-col">
+    <div class="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F8F9FA] shrink-0">
+      <div>
+        <h2 class="text-[15px] font-extrabold text-[#2D3748]">⚙️ 排程微調與雲端連線</h2>
+        <p class="text-[11px] text-[#718096] mt-0.5">設定 Google Sheets API 與單品三態變動度</p>
+      </div>
+      <button onclick="closeAllDrawers()" class="w-8 h-8 rounded-lg border border-[#E2E8F0] bg-white text-[#718096] hover:bg-[#F1F3F6] font-bold">✕</button>
+    </div>
+
+    <div class="p-4 flex-1 overflow-y-auto space-y-5">
+      <!-- ☁️ Google Sheets 雲端連線（無寫死網址） -->
+      <div class="rounded-xl p-3.5 border space-y-2.5" style="background:#EFF6F2;border-color:#CFE2D8;">
+        <div class="flex items-center justify-between">
+          <div class="text-xs font-bold" style="color:#4B8266;">☁️ Google Sheets 雲端連線</div>
+          <span id="drawerCloudStatus" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-[#718096] border border-[#CFE2D8]">未設定</span>
+        </div>
+        <input id="gasUrlInput" type="url" placeholder="貼上 Google Apps Script 部署的 /exec 網址" class="w-full px-3 py-2 text-xs border border-[#CFE2D8] rounded-lg bg-white text-[#2D3748] focus:outline-none focus:ring-2 focus:ring-[#5F9E7E]/30" />
+        <div class="flex gap-2">
+          <button onclick="saveAndSyncGasUrl()" class="flex-1 px-3 py-2 rounded-lg text-xs font-bold text-white transition" style="background:#5F9E7E;">儲存並立即同步</button>
+          <button onclick="clearGasUrl()" class="px-3 py-2 rounded-lg text-xs font-bold border border-[#CFE2D8] bg-white text-[#718096] hover:text-[#C96D75]">清除</button>
+        </div>
+        <p class="text-[10px] text-[#4B8266] leading-relaxed">網址僅儲存在您瀏覽器的 localStorage，不會寫死在程式碼中。同步後自動向下填補合併儲存格並智慧判讀三測全免與委外模式。</p>
+      </div>
+
+      <!-- 目前微調品項 -->
+      <div class="rounded-xl p-3 border" style="background:#EEF3F9;border-color:#CDDCEE;">
+        <div class="text-[10px] font-bold uppercase tracking-wider mb-1" style="color:#4A6D9C;">目前微調品項</div>
+        <select id="setSkuSelect" onchange="onSelectSettingsSku(this.value)" class="w-full px-2.5 py-1.5 text-xs font-bold border border-[#CDDCEE] rounded-lg bg-white text-[#2D3748]"></select>
+      </div>
+
+      <!-- 配方 / 瓶器變動度（三態開關） -->
+      <div class="space-y-2 border-t border-[#EFF1F4] pt-4">
+        <div class="text-xs font-bold text-[#2D3748]">(a) 配方 / 瓶器變動度（連動三測）</div>
+        <div class="space-y-1.5" id="setChangeTypeGrid">
+          <button data-ct="new_all" onclick="setSkuChangeType('new_all')" class="opt-ct w-full text-left px-3 py-2 rounded-lg text-xs font-bold border transition">
+            <div>全新配方 + 新瓶器</div>
+            <div class="text-[10px] font-normal opacity-80">完整跑 B1–B6，含三測並行（安定性・瓶測・防腐）</div>
+          </button>
+          <button data-ct="existing_formula" onclick="setSkuChangeType('existing_formula')" class="opt-ct w-full text-left px-3 py-2 rounded-lg text-xs font-bold border transition">
+            <div>既有配方 + 新瓶器</div>
+            <div class="text-[10px] font-normal opacity-80">略過 B2 配方打樣，僅保留 30 天瓶測（免安定性/防腐）</div>
+          </button>
+          <button data-ct="existing_both" onclick="setSkuChangeType('existing_both')" class="opt-ct w-full text-left px-3 py-2 rounded-lg text-xs font-bold border transition">
+            <div>⚡ 既有配方 + 既有瓶器（三測全免）</div>
+            <div class="text-[10px] font-normal opacity-80">精油類預設：直接走設計/文案 → BOM → 下單 → 入庫</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- 生產模式 -->
+      <div class="space-y-2 border-t border-[#EFF1F4] pt-4">
+        <div class="text-xs font-bold text-[#2D3748]">(b) 生產模式</div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button data-mode="inhouse" onclick="setGanttMode('inhouse')" class="opt-mode px-2 py-2 rounded-lg text-[11px] font-bold border transition">🏭 廠內自產</button>
+          <button data-mode="oem" onclick="setGanttMode('oem')" class="opt-mode px-2 py-2 rounded-lg text-[11px] font-bold border transition">🤝 委外代工</button>
+          <button data-mode="tbd" onclick="setGanttMode('tbd')" class="opt-mode px-2 py-2 rounded-lg text-[11px] font-bold border transition">待確認</button>
+        </div>
+      </div>
+
+      <!-- 目標交期與選填過去日期 -->
+      <div class="space-y-2.5 border-t border-[#EFF1F4] pt-4">
+        <div class="text-xs font-bold text-[#2D3748]">(c) 關鍵日期（不硬性反推過去）</div>
+        <div>
+          <label class="block text-[11px] font-semibold text-[#4A5568] mb-0.5">目標入庫 / 上市日（未來錨點）</label>
+          <input id="setAnchorInput" type="date" class="w-full px-3 py-1.5 text-xs border border-[#E2E8F0] rounded-lg tabular text-[#2D3748]" onchange="setGanttAnchor(this.value)" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] font-semibold text-[#4A5568] mb-0.5">開案日（選填）</label>
+            <input id="ovKickoff" type="date" class="w-full px-2.5 py-1.5 text-xs border border-[#E2E8F0] rounded-lg tabular text-[#2D3748]" onchange="setManualDate('kickoff', this.value)" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-[#4A5568] mb-0.5">決定配方日（選填）</label>
+            <input id="ovFormula" type="date" class="w-full px-2.5 py-1.5 text-xs border border-[#E2E8F0] rounded-lg tabular text-[#2D3748]" onchange="setManualDate('formula', this.value)" />
+          </div>
+        </div>
+        <label class="flex items-center gap-2.5 px-3 py-2 rounded-lg border cursor-pointer" style="background:#FAF3EB;border-color:#EBD8C3;">
+          <input id="setFastCheckbox" type="checkbox" onchange="toggleFastTrack(this.checked)" class="w-4 h-4 accent-[#D4955A]" />
+          <span class="text-xs font-bold" style="color:#9A6331;">⚡ Day 60 提前啟動包材量產</span>
+        </label>
+      </div>
+
+      <!-- 資料管理 -->
+      <div class="space-y-2 border-t border-[#EFF1F4] pt-4 pb-2">
+        <div class="text-xs font-bold text-[#2D3748]">(d) 資料管理</div>
+        <button onclick="exportJSON()" class="w-full px-3 py-2 rounded-lg text-xs font-bold border border-[#E2E8F0] bg-white text-[#2D3748] hover:bg-[#F8F9FA] transition">⬇ 匯出 JSON 備份</button>
+        <button onclick="openResetModal()" class="w-full px-3 py-2 rounded-lg text-xs font-bold border transition" style="background:#F9EFF0;border-color:#EAD0D2;color:#C96D75;">↻ 重置為預設代表性資料</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ==================== 重置確認彈窗 ==================== -->
+  <div id="resetModal" class="fixed inset-0 bg-[#2D3748]/35 z-[1100] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl max-w-sm w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#E2E8F0] font-extrabold text-[#2D3748]">重置為預設資料？</div>
+      <div class="px-5 py-4 text-sm text-[#718096]">將清除本機快取的編輯內容，還原為內建代表性品項（已儲存的 API 網址會保留，可隨時重新同步）。</div>
+      <div class="px-5 py-3 bg-[#F8F9FA] border-t border-[#E2E8F0] flex justify-end gap-2">
+        <button onclick="closeResetModal()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold border border-[#E2E8F0] bg-white text-[#2D3748]">取消</button>
+        <button onclick="confirmReset()" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-white" style="background:#C96D75;">確認重置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[1200] bg-[#2D3748] text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg hidden"></div>
+
+  <!-- ==================== SCRIPT ==================== -->
+  <script>
+    const STORAGE_KEY = 'nb_npd_v86_data';
+    const GAS_URL_KEY = 'nb_npd_v86_gas_url';
+    const TODAY_STR = '2026-12-30';
+
+    // PM / RD 嚴格鎖定
+    const PM_OPTIONS = ['Mindy', 'Debra', '未指派'];
+    const RD_OPTIONS = ['Ian', 'Alston', '未指派'];
+
+    const CHECK_NAMES = [
+      '配方設定', '包裝設定', '貨號設定', '發瓶測', '成本試算',
+      'BOM/工序', '下單確認', '瓶器打樣', '外盒打樣', '素材企劃'
+    ];
+    const ASSET_STEPS = [
+      { id: 'a1', name: '產品簡報', days: 7, before: 49, dept: '商開PM' },
+      { id: 'a2', name: '棚拍 / KV 主視覺', days: 12, before: 42, dept: '商開設計' },
+      { id: 'a3', name: '商說簡報', days: 10, before: 32, dept: '商開PM' },
+      { id: 'a4', name: '文案審核', days: 7, before: 21, dept: '行銷/QA' },
+      { id: 'a5', name: '上架視覺', days: 5, before: 10, dept: '通路/設計' }
+    ];
+    const BUCKET_META = {
+      B1: { title: 'B1｜專案啟動與評估', color: '#718096' },
+      B2: { title: 'B2｜配方研發與凍結', color: '#5F9E7E' },
+      B3: { title: 'B3｜包材開發 / 三測 (安定性・瓶測・防腐)', color: '#7C73A8' },
+      B4: { title: 'B4｜財務試算與業務簽單', color: '#D4955A' },
+      B5: { title: 'B5｜法規標示與 BOM', color: '#5B82B8' },
+      B6: { title: 'B6｜生產排程與放行入庫', color: '#4A5568' }
+    };
+
+    // 內建代表性預設資料（尚未綁定 API 時亦可完整體驗）
+    const DEFAULT_PRODUCTS = [
+      { id:1, channel:"加盟NB", series:"精油系列", sku:"E1F1024E1", name:"甜橙精油 1.5ml", launch:"2027/1", targetDue:"2026/12下", priority:"P1", mode:"inhouse", changeType:"existing_both", pm:"Debra", rd:"未指派", status:"done", note:"已完成；待請領留樣", checks:[1,1,1,1,1,1,1,1,1,1] },
+      { id:2, channel:"加盟NB", series:"精油系列", sku:"E1F1019A", name:"NB三陽開泰精油組", launch:"2027/1", targetDue:"2027/1中旬", priority:"P1", mode:"inhouse", changeType:"existing_both", pm:"Debra", rd:"未指派", status:"done", note:"已完成；待請領留樣", checks:[1,1,1,1,1,1,1,1,1,1] },
+      { id:3, channel:"加盟NB", series:"NB-1系列", sku:"81Z0104", name:"NB-1臻泌極致超導素 1.5ml*30入", launch:"2027/4", targetDue:"2027/4上旬", priority:"P1", mode:"inhouse", changeType:"new_all", pm:"Mindy", rd:"Ian", status:"tbc", note:"12/7通知配方調整；15排商開需求正式樣品+2排QC；配方TBC", checks:[1,1,1,2,2,0,1,0,0,0] },
+      { id:4, channel:"瑞昇醫美", series:"舒緩系列", sku:"", name:"物理性防曬乳SPF35", launch:"2027/7", targetDue:"2027/7", priority:"P3", mode:"tbd", changeType:"existing_formula", pm:"未指派", rd:"Ian", status:"normal", note:"12/16 會議確認配方可用；配方不動；評估用OB軟管(提案/瓶測)", checks:[1,0,0,0,0,0,0,0,0,0] },
+      { id:5, channel:"OB 瑞昇", series:"舒緩系列", sku:"", name:"瑞昇 寵夜舒眠精油香霧 90ml", launch:"2027/4", targetDue:"2027/4", priority:"P1", mode:"tbd", changeType:"existing_both", pm:"Debra", rd:"Ian", status:"tbc", note:"待百人測試(1/8供樣)；淑華副總已簽報價；TBC", checks:[2,0,0,0,2,0,2,0,0,0] },
+      { id:6, channel:"BIOUP年輕系列", series:"玫瑰PDRN系列", sku:"", name:"變色護唇膏", launch:"待定", targetDue:"", priority:"P2", mode:"tbd", changeType:"new_all", pm:"Mindy", rd:"未指派", status:"normal", note:"新增品項", checks:[0,0,0,0,0,0,0,0,0,0] },
+      { id:7, channel:"直銷 ecKare", series:"玫瑰PDRN系列", sku:"", name:"ecKare泌源植萃洗髮露 500ml", launch:"待定", targetDue:"", priority:"P2", mode:"oem", changeType:"new_all", pm:"未指派", rd:"未指派", status:"tbc", note:"法儂｜5/15法儂供樣；先抓預算(客供PDRN+外泌體+甜橙精油)", checks:[1,0,0,0,2,0,0,0,0,0] },
+      { id:8, channel:"代工 晶華沐蘭", series:"五星級飯店洗沐", sku:"DMAC1A1831A", name:"沐蘭香氛沐浴露 320ml(配方更新版)", launch:"2027/1", targetDue:"1/29前", priority:"P1", mode:"oem", changeType:"new_all", pm:"未指派", rd:"Alston", status:"blocked", note:"年前急單已報價(1/29前要交貨)；12/30中午確認品名；下班前完稿", checks:[2,1,1,0,1,0,2,0,0,0] },
+      { id:9, channel:"天成飯店洗沐案", series:"飯店洗沐系列", sku:"", name:"面膜", launch:"待定", targetDue:"", priority:"P2", mode:"tbd", changeType:"existing_formula", pm:"Debra", rd:"未指派", status:"normal", note:"單片目標價$14.7(5萬片；已供樣的配方、兩款天天精油面膜)", checks:[0,0,0,0,0,0,0,0,0,0] }
+    ];
+
+    // Helpers
+    function addDays(ds, n) {
+      const d = new Date(ds + 'T00:00:00');
+      d.setDate(d.getDate() + n);
+      return d.toISOString().slice(0, 10);
+    }
+    function diffDays(a, b) {
+      return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000);
+    }
+    function shortDate(ds) { return ds ? ds.slice(5).replace('-', '/') : '待補'; }
+    function parseLaunchToDate(str) {
+      if (!str || str === '待定') return '2027-06-30';
+      if (str === 'Q3') return '2027-08-15';
+      const m = String(str).match(/(\d{4})[\/\-](\d{1,2})/);
+      if (m) return `${m[1]}-${String(m[2]).padStart(2, '0')}-28`;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+      return '2027-06-30';
+    }
+    function cleanStr(v) { return String(v ?? '').replace(/[\r\n]+/g, ' ').trim(); }
+    function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function sanitizePM(val) { return PM_OPTIONS.includes(val) ? val : '未指派'; }
+    function sanitizeRD(val) { return RD_OPTIONS.includes(val) ? val : '未指派'; }
+
+    // 智慧文字判定：配方/瓶器變動度
+    function detectChangeType(series, name, note) {
+      const txt = `${series} ${name} ${note}`;
+      if (txt.includes('精油') || txt.includes('既有配方') || txt.includes('配方不動') || txt.includes('無變動')) {
+        return 'existing_both';
+      }
+      if (txt.includes('改包裝') || txt.includes('換瓶') || txt.includes('評估用OB軟管')) {
+        return 'existing_formula';
+      }
+      return 'new_all';
+    }
+    function detectMode(txt) {
+      if (['法儂', '委外', '代工', '廠商供樣'].some(k => txt.includes(k))) return 'oem';
+      if (txt.includes('廠內')) return 'inhouse';
+      return 'tbd';
+    }
+    function deriveStatus(p) {
+      if (p.status) return p.status;
+      const note = p.note || '';
+      if (note.includes('已完成')) return 'done';
+      if (note.includes('急單')) return 'blocked';
+      if (note.includes('暫緩')) return 'hold';
+      if ((p.checks || []).every(c => c === 1)) return 'done';
+      if ((p.checks || []).includes(2) || note.includes('TBC')) return 'tbc';
+      return 'normal';
+    }
+    function isUrgent(p) { return (p.note || '').includes('急單') || p.status === 'blocked'; }
+    function calcPct(p) {
+      if (deriveStatus(p) === 'done') return 100;
+      const arr = p.checks || [];
+      if (!arr.length) return 0;
+      return Math.round((arr.filter(c => c === 1).length / arr.length) * 100);
+    }
+
+    function changeTypeBadge(ct) {
+      if (ct === 'existing_both') return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap" style="background:#EFF6F2;color:#4B8266;border-color:#CFE2D8;">⚡ 三測全免</span>`;
+      if (ct === 'existing_formula') return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap" style="background:#EEF3F9;color:#4A6D9C;border-color:#CDDCEE;">僅瓶測30d</span>`;
+      return `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap" style="background:#F2F0F7;color:#7C73A8;border-color:#DCD8EB;">三測必跑</span>`;
+    }
+    function statusBadge(st, urgent = false) {
+      const map = {
+        normal: { label: '正常', style: 'background:#F1F3F6;color:#718096;border-color:#E2E8F0;' },
+        tbc: { label: 'TBC 待確認', style: 'background:#FAF3EB;color:#B57A42;border-color:#EBD8C3;' },
+        blocked: { label: urgent ? '🔥 急單/卡關' : '卡關', style: 'background:#F9EFF0;color:#C96D75;border-color:#EAD0D2;' },
+        hold: { label: '暫緩', style: 'background:#F1F3F6;color:#718096;border-color:#E2E8F0;' },
+        done: { label: '已完成', style: 'background:#EFF6F2;color:#4B8266;border-color:#CFE2D8;' }
+      };
+      const m = map[st] || map.normal;
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap" style="${m.style}">${m.label}</span>`;
+    }
+    function modeBadge(mode) {
+      if (mode === 'inhouse') return `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold border" style="background:#EEF3F9;color:#4A6D9C;border-color:#CDDCEE;">廠內</span>`;
+      if (mode === 'oem') return `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold border" style="background:#F2F0F7;color:#7C73A8;border-color:#DCD8EB;">委外</span>`;
+      return `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold border" style="background:#F1F3F6;color:#718096;border-color:#E2E8F0;">待確認</span>`;
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastT);
+      window._toastT = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function buildDefaultState() {
+      return {
+        currentTab: 'overview',
+        filterChannel: 'ALL',
+        quickPill: null,
+        selectedSkuId: 3,
+        ganttDetailMode: false,
+        expandedPhases: [],
+        assetViewMode: 'board',
+        lastSyncedAt: null,
+        products: DEFAULT_PRODUCTS.map(p => ({
+          ...p,
+          pm: sanitizePM(p.pm),
+          rd: sanitizeRD(p.rd),
+          changeType: p.changeType || detectChangeType(p.series, p.name, p.note),
+          anchorDate: parseLaunchToDate(p.launch),
+          manualDates: { kickoff: '', formula: '' },
+          fastTrack: true,
+          taskStatus: {},
+          assetStatus: { a1: p.checks[9] === 1 ? 'done' : 'todo' }
+        }))
+      };
+    }
+
+    let state = loadState();
+    let activeDrawerSkuId = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return buildDefaultState();
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.products) || !parsed.products.length) return buildDefaultState();
+        parsed.products = parsed.products.map(p => ({
+          ...p,
+          pm: sanitizePM(p.pm),
+          rd: sanitizeRD(p.rd),
+          changeType: p.changeType || detectChangeType(p.series, p.name, p.note),
+          manualDates: p.manualDates || { kickoff: '', formula: '' }
+        }));
+        return parsed;
+      } catch { return buildDefaultState(); }
+    }
+    function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {} }
+    function getChannels() { return Array.from(new Set(state.products.map(p => p.channel))); }
+    function getSku(id) { return state.products.find(p => p.id === Number(id)) || state.products[0]; }
+
+    // ==================== ☁️ Google Sheets API 連線與解析 ====================
+    function getGasUrl() { return (localStorage.getItem(GAS_URL_KEY) || '').trim(); }
+    function updateCloudBadge(statusText, type = 'idle') {
+      const b = document.getElementById('cloudStatusBadge');
+      const d = document.getElementById('drawerCloudStatus');
+      if (type === 'ok') {
+        b.style.cssText = 'background:#EFF6F2;color:#4B8266;border-color:#CFE2D8;';
+        d.style.cssText = 'background:#EFF6F2;color:#4B8266;border-color:#CFE2D8;';
+      } else if (type === 'err') {
+        b.style.cssText = 'background:#F9EFF0;color:#C96D75;border-color:#EAD0D2;';
+        d.style.cssText = 'background:#F9EFF0;color:#C96D75;border-color:#EAD0D2;';
+      } else {
+        b.style.cssText = 'background:#F8F9FA;color:#718096;border-color:#E2E8F0;';
+        d.style.cssText = 'background:#FFFFFF;color:#718096;border-color:#CFE2D8;';
+      }
+      b.textContent = statusText;
+      d.textContent = statusText.replace('☁️ ', '');
+    }
+
+    function handleCloudSyncClick() {
+      const url = getGasUrl();
+      if (!url) {
+        openSettingsDrawer();
+        setTimeout(() => document.getElementById('gasUrlInput').focus(), 250);
+        toast('請先貼上您的 Google Apps Script /exec 網址');
+        return;
+      }
+      syncFromGoogleSheets(url);
+    }
+
+    function saveAndSyncGasUrl() {
+      const val = document.getElementById('gasUrlInput').value.trim();
+      if (!val || !val.startsWith('https://')) {
+        toast('請輸入有效的 https:// 網址');
+        return;
+      }
+      localStorage.setItem(GAS_URL_KEY, val);
+      syncFromGoogleSheets(val);
+    }
+
+    function clearGasUrl() {
+      localStorage.removeItem(GAS_URL_KEY);
+      document.getElementById('gasUrlInput').value = '';
+      updateCloudBadge('☁️ 尚未綁定 API', 'idle');
+      toast('已清除 API 網址設定');
+    }
+
+    async function syncFromGoogleSheets(url) {
+      const btn = document.getElementById('btnCloudSync');
+      btn.textContent = '⏳ 同步中...';
+      updateCloudBadge('☁️ 同步中...', 'idle');
+      try {
+        const res = await fetch(url, { method: 'GET', cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        if (!json.ok || !Array.isArray(json.rows)) throw new Error(json.error || '回傳格式不正確');
+
+        const parsed = parseSheetRowsMatrix(json.rows);
+        if (!parsed.length) throw new Error('未解析到有效品項資料');
+
+        state.products = parsed;
+        const now = new Date();
+        const hhmm = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+        state.lastSyncedAt = hhmm;
+        saveState();
+        updateCloudBadge(`☁️ 已同步 ${hhmm}`, 'ok');
+        refreshActiveViews();
+        toast(`✅ 雲端同步成功：共載入 ${parsed.length} 筆品項`);
+      } catch (err) {
+        updateCloudBadge('☁️ 同步失敗', 'err');
+        toast(`同步失敗：${err.message}`);
+      } finally {
+        btn.textContent = '🔄 雲端同步';
+      }
+    }
+
+    // 共用矩陣解析器：同時支援 Google Sheets JSON rows 與 SheetJS .xlsx rows
+    function parseSheetRowsMatrix(rows) {
+      const out = [];
+      let lastChannel = '未分類';
+      let lastSeries = '';
+
+      const parseChk = val => {
+        const s = cleanStr(val).toUpperCase();
+        if (s === 'V' || s === '✓' || s === 'OK' || s === '1') return 1;
+        if (s.includes('TBC') || s.includes('待')) return 2;
+        return 0;
+      };
+
+      // 第 0 列標題、第 1 列主欄位名、第 2 列子欄位名、第 3 列起為資料列
+      for (let r = 3; r < rows.length; r++) {
+        const row = rows[r] || [];
+        const rawCh = cleanStr(row[0]);
+        const rawSer = cleanStr(row[1]);
+        if (rawCh) lastChannel = rawCh;
+        if (rawSer) lastSeries = rawSer;
+
+        const name = cleanStr(row[4]);
+        if (!name) continue; // 僅保留品項 (E欄 index 4) 非空的列
+
+        const itemNo = cleanStr(row[2]);
+        const sku = cleanStr(row[3]);
+        const rawNote = cleanStr(row[5]);
+        const launch = cleanStr(row[9]) || '待定';
+        const targetDue = cleanStr(row[10]);
+        const priority = cleanStr(row[11]) || 'P2';
+
+        const checks = [];
+        for (let ci = 12; ci <= 21; ci++) checks.push(parseChk(row[ci]));
+
+        const col26 = cleanStr(row[26]);
+        const col27 = cleanStr(row[27]);
+        const col28 = cleanStr(row[28]);
+        const mergedNote = Array.from(new Set([col26, col27, rawNote].filter(Boolean))).join('｜');
+        const scanText = `${col26} ${col27} ${col28} ${rawNote}`;
+
+        const mode = detectMode(scanText);
+        const changeType = detectChangeType(lastSeries, name, scanText);
+
+        let status = 'normal';
+        if (scanText.includes('已完成')) status = 'done';
+        else if (scanText.includes('急單')) status = 'blocked';
+        else if (scanText.includes('暫緩')) status = 'hold';
+        else if (checks.includes(2) || scanText.includes('TBC')) status = 'tbc';
+
+        // 保留本機既有的手動指派 PM / RD
+        const existing = state.products.find(p => p.name === name);
+
+        out.push({
+          id: Number(itemNo) || (out.length + 1),
+          channel: lastChannel,
+          series: lastSeries,
+          sku,
+          name,
+          launch,
+          targetDue,
+          priority: priority.startsWith('P') ? priority : `P${priority}`,
+          mode: mode !== 'tbd' ? mode : (existing?.mode || 'tbd'),
+          changeType: existing?.changeType && existing.manualChangeType ? existing.changeType : changeType,
+          pm: sanitizePM(existing?.pm || '未指派'),
+          rd: sanitizeRD(existing?.rd || '未指派'),
+          status,
+          note: mergedNote,
+          checks,
+          anchorDate: parseLaunchToDate(launch),
+          manualDates: existing?.manualDates || { kickoff: '', formula: '' },
+          fastTrack: existing?.fastTrack !== false,
+          taskStatus: existing?.taskStatus || {},
+          assetStatus: existing?.assetStatus || { a1: checks[9] === 1 ? 'done' : 'todo' }
+        });
+      }
+      return out;
+    }
+
+    // .xlsx 備援上傳
+    function setupDropZone() {
+      const dz = document.getElementById('dropZone');
+      if (!dz) return;
+      ['dragenter','dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('drop-active'); }));
+      ['dragleave','drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('drop-active'); }));
+      dz.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) parseXlsxFile(f); });
+    }
+    function handleFileSelect(e) { const f = e.target.files[0]; if (f) parseXlsxFile(f); e.target.value = ''; }
+    function parseXlsxFile(file) {
+      if (typeof XLSX === 'undefined') { toast('SheetJS 尚未載入'); return; }
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+          const parsed = parseSheetRowsMatrix(rows);
+          if (!parsed.length) { toast('未解析到有效品項資料'); return; }
+          state.products = parsed;
+          saveState();
+          refreshActiveViews();
+          toast(`✅ 已從檔案匯入 ${parsed.length} 筆品項`);
+        } catch { toast('檔案解析失敗'); }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // ==================== NAVIGATION ====================
+    function switchTab(tab) {
+      state.currentTab = tab;
+      saveState();
+      ['overview','table','gantt','assets'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = active
+          ? 'tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-[13px] font-bold whitespace-nowrap transition-all text-white'
+          : 'tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-all text-[#718096] hover:text-[#2D3748] hover:bg-white';
+        btn.style.background = active ? '#5B82B8' : 'transparent';
+      });
+      refreshActiveViews();
+    }
+    function refreshActiveViews() {
+      if (state.currentTab === 'overview') renderOverview();
+      if (state.currentTab === 'table') renderTable();
+      if (state.currentTab === 'gantt') renderGantt();
+      if (state.currentTab === 'assets') renderAssets();
+    }
+
+    // ==================== 實務甘特圖排程引擎（取消假開案日 + 三態變動度） ====================
+    function computeDevSchedule(sku) {
+      const ct = sku.changeType || 'new_all'; // new_all | existing_formula | existing_both
+      const isOem = sku.mode === 'oem';
+      const fast = sku.fastTrack !== false;
+      const anchor = sku.anchorDate || parseLaunchToDate(sku.launch);
+      const md = sku.manualDates || { kickoff: '', formula: '' };
+
+      // 僅往未來推算硬性交期門檻（由目標入庫日倒推生產、包材、BOM）
+      const dQa = isOem ? 8 : 5;
+      const dProd = isOem ? 58 : 40;
+      const dPkg = 45;
+
+      const qaEnd = anchor;
+      const qaStart = addDays(qaEnd, -dQa);
+      const prodEnd = addDays(qaStart, -1);
+      const prodStart = addDays(prodEnd, -(dProd - 1));
+      const pkgEnd = addDays(prodStart, -1);
+      const pkgStart = addDays(pkgEnd, -(dPkg - 1));
+      const bomEnd = addDays(pkgStart, -1);
+      const bomStart = addDays(bomEnd, -14);
+
+      const tasks = [
+        // B1：若使用者沒填過去開案日，維持「待補」不硬推假日期
+        { id:'t1', b:'B1', name:'開案與規格確認', s: md.kickoff || '', e: md.kickoff || '', d: md.kickoff ? 1 : 0, dept:'商開PM', missing: !md.kickoff },
+
+        // B2：配方研發（既有配方+新瓶器 / 既有配方+既有瓶器 皆略過）
+        { id:'t5', b:'B2', name: isOem ? '委外配方打樣與修樣' : '廠內配方打樣與內測', s: md.formula ? addDays(md.formula, -21) : '', e: md.formula || '', d: 21, dept: isOem ? '代工廠' : 'RD', exempt: ct !== 'new_all', missing: ct === 'new_all' && !md.formula },
+        { id:'t7', b:'B2', name:'決定配方日 (Freeze)', s: md.formula || '', e: md.formula || '', d: 0, ms:true, dept:'RD/商開PM', exempt: ct !== 'new_all', missing: ct === 'new_all' && !md.formula },
+
+        // B3：三測（依變動度三態決定免測 / 30天瓶測 / 完整三測）
+        { id:'t9s', b:'B3', name:'安定性測試 (3個月 / 90天)', s: ct === 'new_all' ? addDays(pkgStart, -90) : '', e: ct === 'new_all' ? pkgStart : '', d: 90, dept:'RD/QA', exempt: ct !== 'new_all' },
+        { id:'t9',  b:'B3', name: ct === 'existing_formula' ? '瓶器相容性測試 (簡短30天)' : '瓶器相容性測試 (90天)', s: ct === 'existing_both' ? '' : addDays(pkgStart, ct === 'existing_formula' ? -30 : (fast ? -60 : -90)), e: ct === 'existing_both' ? '' : pkgStart, d: ct === 'existing_formula' ? 30 : 90, dept:'RD/QA', fast: ct === 'new_all' && fast, exempt: ct === 'existing_both' },
+        { id:'t9p', b:'B3', name:'防腐挑戰性測試 PET (60天)', s: ct === 'new_all' ? addDays(pkgStart, -60) : '', e: ct === 'new_all' ? pkgStart : '', d: 60, dept:'QA/RD', exempt: ct !== 'new_all' },
+
+        // B4 & B5：設計、文案、簽單、BOM
+        { id:'t14', b:'B4', name:'成本試算與業務簽呈', s: addDays(bomStart, -10), e: addDays(bomStart, -1), d: 10, dept:'財務/商開PM' },
+        { id:'t17', b:'B5', name:'設計完稿與標示終審', s: bomStart, e: addDays(bomStart, 10), d: 11, dept:'設計/QA' },
+        { id:'t18', b:'B5', name:'BOM 建立與包材下單', s: addDays(bomStart, 11), e: bomEnd, d: 4, dept:'商開PM/採購' },
+
+        // B6：硬性交期（包材交貨 → 生產充填 → QA 放行入庫）
+        { id:'t19', b:'B6', name:'包材量產與交貨', s: pkgStart, e: pkgEnd, d: dPkg, dept:'採購' },
+        { id:'t20', b:'B6', name: isOem ? '委外大貨生產排程' : '廠內生產與充填排程', s: prodStart, e: prodEnd, d: dProd, dept: isOem ? '代工廠' : '工廠' },
+        { id:'t21', b:'B6', name:'QA 檢驗放行與正式入庫', s: qaStart, e: qaEnd, d: dQa, dept:'QA/倉儲', ms:true }
+      ];
+
+      const stMap = sku.taskStatus || {};
+      return {
+        anchor,
+        daysLeft: diffDays(TODAY_STR, anchor),
+        pkgStart,
+        prodStart,
+        tasks: tasks.map(t => ({ ...t, status: t.exempt ? 'exempt' : (stMap[t.id] || 'todo') }))
+      };
+    }
+
+    // ==================== ① 主管總覽 ====================
+    function renderOverview() {
+      const total = state.products.length;
+      const doneCnt = state.products.filter(p => deriveStatus(p) === 'done').length;
+      const warnCnt = state.products.filter(p => ['tbc','blocked'].includes(deriveStatus(p))).length;
+      const exemptCnt = state.products.filter(p => p.changeType === 'existing_both').length;
+
+      document.getElementById('kpiGrid').innerHTML = `
+        <div class="bg-white rounded-2xl p-5 border border-[#E2E8F0]">
+          <div class="text-xs font-bold text-[#718096]">總品項數</div>
+          <div class="text-3xl font-extrabold text-[#2D3748] tabular mt-2">${total}</div>
+          <div class="text-xs text-[#718096] mt-1">${getChannels().length} 個通路</div>
+        </div>
+        <div class="rounded-2xl p-5 text-white" style="background: linear-gradient(135deg, #4A6D9C, #5B82B8);">
+          <div class="text-xs font-bold text-white/85">已完成品項</div>
+          <div class="text-3xl font-extrabold tabular mt-2">${doneCnt}</div>
+          <div class="text-xs text-white/85 mt-1">佔比 ${Math.round(doneCnt / Math.max(1, total) * 100)}%</div>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border" style="border-color:#EAD0D2;background:#F9EFF0;">
+          <div class="text-xs font-bold" style="color:#C96D75;">急單 / TBC 待確認</div>
+          <div class="text-3xl font-extrabold tabular mt-2" style="color:#C96D75;">${warnCnt}</div>
+          <div class="text-xs text-[#718096] mt-1">需開會優先追蹤</div>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border" style="border-color:#CFE2D8;background:#EFF6F2;">
+          <div class="text-xs font-bold" style="color:#4B8266;">⚡ 三測全免快速品項</div>
+          <div class="text-3xl font-extrabold tabular mt-2" style="color:#5F9E7E;">${exemptCnt}</div>
+          <div class="text-xs text-[#718096] mt-1">既有配方 + 既有瓶器</div>
+        </div>
+      `;
+
+      const spotlight = [...state.products]
+        .sort((a, b) => (isUrgent(a) ? 0 : 1) - (isUrgent(b) ? 0 : 1))
+        .slice(0, 6);
+
+      document.getElementById('milestoneBoard').innerHTML = spotlight.map(p => {
+        const st = deriveStatus(p);
+        const topColor = st === 'blocked' ? '#C96D75' : st === 'done' ? '#5F9E7E' : st === 'tbc' ? '#D4955A' : '#5B82B8';
+        const c = p.checks || Array(10).fill(0);
+        const isExempt = p.changeType === 'existing_both';
+        const dots = [
+          { l:'配方', v: isExempt ? 1 : c[0] },
+          { l:'瓶器', v: isExempt ? 1 : c[1] },
+          { l:'簽單', v: c[6] },
+          { l:'瓶測', v: isExempt ? 1 : c[3] },
+          { l:'BOM',  v: c[5] }
+        ].map(d => {
+          const col = d.v === 1 ? '#5F9E7E' : d.v === 2 ? '#D4955A' : '#DCE0E5';
+          return `<div class="flex flex-col items-center gap-1"><span class="w-3 h-3 rounded-full" style="background:${col};"></span><span class="text-[10px] font-semibold text-[#718096]">${d.l}</span></div>`;
+        }).join('');
+
+        return `
+          <div onclick="openGanttFor(${p.id})" class="bg-white rounded-2xl p-5 border border-[#E2E8F0] hover:shadow-md transition cursor-pointer flex flex-col justify-between gap-3" style="border-top:4px solid ${topColor};">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wider" style="color:#5B82B8;">預計入庫 / 交期</div>
+                <div class="text-2xl font-extrabold tabular leading-tight text-[#2D3748]">${esc(p.targetDue || p.launch)}</div>
+              </div>
+              <div class="flex flex-col items-end gap-1">${statusBadge(st, isUrgent(p))}${changeTypeBadge(p.changeType)}</div>
+            </div>
+            <div>
+              <div class="font-bold text-[#2D3748] text-sm line-clamp-1">${esc(p.name)}</div>
+              <div class="text-xs text-[#718096] mt-0.5">${esc(p.channel)} · ${modeBadge(p.mode)}</div>
+            </div>
+            <div class="grid grid-cols-5 gap-1 py-2.5 px-2 bg-[#F8F9FA] rounded-xl border border-[#EFF1F4]">${dots}</div>
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="text-[#718096] truncate">${esc(p.note || '無異常')}</span>
+              <span class="shrink-0 font-semibold text-[#4A5568] bg-[#F1F3F6] px-2 py-0.5 rounded-md">${esc(sanitizePM(p.pm))} / ${esc(sanitizeRD(p.rd))}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('channelGrid').innerHTML = getChannels().map(ch => {
+        const list = state.products.filter(p => p.channel === ch);
+        const w = list.filter(p => ['tbc','blocked'].includes(deriveStatus(p))).length;
+        return `
+          <div onclick="jumpToChannel('${esc(ch)}')" class="bg-white rounded-xl p-3.5 border border-[#E2E8F0] hover:border-[#5B82B8] transition cursor-pointer">
+            <div class="font-bold text-[#2D3748] text-xs truncate">${esc(ch)}</div>
+            <div class="flex items-baseline justify-between mt-2">
+              <span class="text-xl font-extrabold text-[#2D3748] tabular">${list.length}<small class="text-[11px] font-medium text-[#718096] ml-0.5">項</small></span>
+              ${w > 0 ? `<span class="text-[11px] font-bold" style="color:#B57A42;">${w} TBC/紅</span>` : `<span class="text-[11px] font-semibold" style="color:#5F9E7E;">正常</span>`}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+    function jumpToChannel(ch) { state.filterChannel = ch; state.quickPill = null; saveState(); switchTab('table'); }
+    function openGanttFor(id) { state.selectedSkuId = Number(id); saveState(); switchTab('gantt'); }
+
+    // ==================== ② 新品總表 ====================
+    function onTableFilterChange() { state.filterChannel = document.getElementById('filterChannel').value; saveState(); renderTable(); }
+    function toggleQuickPill(type) { state.quickPill = state.quickPill === type ? null : type; saveState(); renderTable(); }
+    function renderTable() {
+      const chs = getChannels();
+      document.getElementById('filterChannel').innerHTML =
+        `<option value="ALL">全部通路 (${chs.length})</option>` + chs.map(c => `<option value="${esc(c)}" ${state.filterChannel === c ? 'selected' : ''}>${esc(c)}</option>`).join('');
+      const pmSel = document.getElementById('filterPM');
+      if (!pmSel.options.length) pmSel.innerHTML = `<option value="ALL">全部 PM</option>` + PM_OPTIONS.map(x => `<option value="${x}">${x}</option>`).join('');
+      const rdSel = document.getElementById('filterRD');
+      if (!rdSel.options.length) rdSel.innerHTML = `<option value="ALL">全部 RD</option>` + RD_OPTIONS.map(x => `<option value="${x}">${x}</option>`).join('');
+
+      document.getElementById('pillTBC').style.boxShadow = state.quickPill === 'tbc' ? '0 0 0 2px #D4955A' : 'none';
+      document.getElementById('pillExempt').style.boxShadow = state.quickPill === 'exempt' ? '0 0 0 2px #5F9E7E' : 'none';
+
+      const kw = (document.getElementById('filterSearch').value || '').trim().toLowerCase();
+      const fPM = pmSel.value || 'ALL';
+      const fRD = rdSel.value || 'ALL';
+
+      const filtered = state.products.filter(p => {
+        if (state.filterChannel !== 'ALL' && p.channel !== state.filterChannel) return false;
+        if (fPM !== 'ALL' && sanitizePM(p.pm) !== fPM) return false;
+        if (fRD !== 'ALL' && sanitizeRD(p.rd) !== fRD) return false;
+        const st = deriveStatus(p);
+        if (state.quickPill === 'tbc' && !['tbc','blocked'].includes(st)) return false;
+        if (state.quickPill === 'exempt' && p.changeType !== 'existing_both') return false;
+        if (kw) {
+          const hay = `${p.name} ${p.sku} ${p.channel} ${p.series} ${p.note}`.toLowerCase();
+          if (!hay.includes(kw)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('tableCount').textContent = `顯示 ${filtered.length} / ${state.products.length} 項`;
+      document.getElementById('tableBody').innerHTML = filtered.map(p => {
+        const pct = calcPct(p);
+        const st = deriveStatus(p);
+        const barBg = st === 'blocked' ? '#C96D75' : st === 'tbc' ? '#D4955A' : pct === 100 ? '#5F9E7E' : '#5B82B8';
+        return `
+          <tr onclick="openSkuDrawer(${p.id})" class="hover:bg-[#EEF3F9]/50 cursor-pointer transition">
+            <td class="py-3.5 px-4">
+              <div class="font-bold text-[#2D3748]">${esc(p.name)}</div>
+              <div class="text-[11px] text-[#718096] mt-0.5 flex items-center gap-2">
+                ${p.sku ? `<span class="font-mono">${esc(p.sku)}</span>` : ''}
+                ${modeBadge(p.mode)}
+              </div>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap text-xs font-semibold text-[#4A5568]">${esc(p.channel)}</td>
+            <td class="py-3.5 px-4 whitespace-nowrap font-bold tabular" style="color:#4A6D9C;">
+              ${esc(p.targetDue || p.launch)}
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap text-xs text-[#718096]">
+              <span class="font-semibold text-[#2D3748]">${esc(sanitizePM(p.pm))}</span>
+              <span class="text-[#CBD5E1] mx-1">/</span>
+              <span>${esc(sanitizeRD(p.rd))}</span>
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="flex items-center gap-2">
+                <div class="flex-1 h-2 bg-[#F1F3F6] rounded-full overflow-hidden">
+                  <div class="h-full rounded-full" style="width:${pct}%;background:${barBg};"></div>
+                </div>
+                <span class="text-xs font-bold text-[#718096] tabular w-8 text-right">${pct}%</span>
+              </div>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              <div class="flex items-center gap-1.5">${statusBadge(st, isUrgent(p))}${changeTypeBadge(p.changeType)}</div>
+            </td>
+          </tr>
+        `;
+      }).join('') || `<tr><td colspan="6" class="py-10 text-center text-[#718096] text-sm">找不到符合篩選條件的品項</td></tr>`;
+    }
+
+    // ==================== ③ 開發甘特圖 ====================
+    function onSelectGanttSku(id) { state.selectedSkuId = Number(id); saveState(); refreshActiveViews(); }
+    function setGanttDetailMode(isDetail) {
+      state.ganttDetailMode = isDetail;
+      state.expandedPhases = isDetail ? ['B1','B2','B3','B4','B5','B6'] : [];
+      saveState();
+      renderGantt();
+    }
+    function togglePhase(b) {
+      const idx = state.expandedPhases.indexOf(b);
+      if (idx >= 0) state.expandedPhases.splice(idx, 1);
+      else state.expandedPhases.push(b);
+      saveState();
+      renderGantt();
+    }
+
+    function renderGantt() {
+      const sku = getSku(state.selectedSkuId);
+      document.getElementById('ganttSkuSelect').innerHTML = state.products.map(p =>
+        `<option value="${p.id}" ${p.id === sku.id ? 'selected' : ''}>[${esc(p.channel)}] ${esc(p.name)}</option>`
+      ).join('');
+      document.getElementById('ganttModeBadge').innerHTML = `${modeBadge(sku.mode)} ${changeTypeBadge(sku.changeType)}`;
+
+      document.getElementById('modeSummaryBtn').className = !state.ganttDetailMode
+        ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition bg-white text-[#4A6D9C]'
+        : 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition text-[#718096]';
+      document.getElementById('modeDetailBtn').className = state.ganttDetailMode
+        ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition text-white'
+        : 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition text-[#718096]';
+      document.getElementById('modeDetailBtn').style.background = state.ganttDetailMode ? '#5B82B8' : 'transparent';
+
+      const { tasks, anchor, daysLeft, pkgStart, prodStart } = computeDevSchedule(sku);
+      const ct = sku.changeType;
+
+      document.getElementById('ganttMilestones').innerHTML = `
+        <div class="bg-white border border-[#E2E8F0] rounded-xl p-3">
+          <div class="text-[11px] font-bold text-[#718096]">距離入庫剩餘天數</div>
+          <div class="text-base font-extrabold tabular mt-0.5" style="color:${daysLeft < 30 ? '#C96D75' : '#5B82B8'};">${daysLeft >= 0 ? `剩 ${daysLeft} 天` : `已過 ${Math.abs(daysLeft)} 天`}</div>
+          <div class="text-[10px] text-[#A0AEC0]">目標：${anchor}</div>
+        </div>
+        <div class="bg-white border border-[#E2E8F0] rounded-xl p-3">
+          <div class="text-[11px] font-bold text-[#718096]">包材交貨起算</div>
+          <div class="text-base font-extrabold tabular mt-0.5 text-[#2D3748]">${shortDate(pkgStart)}</div>
+          <div class="text-[10px] text-[#A0AEC0]">硬性前置 45 天</div>
+        </div>
+        <div class="bg-white border border-[#E2E8F0] rounded-xl p-3">
+          <div class="text-[11px] font-bold text-[#718096]">生產充填起算</div>
+          <div class="text-base font-extrabold tabular mt-0.5 text-[#2D3748]">${shortDate(prodStart)}</div>
+          <div class="text-[10px] text-[#A0AEC0]">${sku.mode === 'oem' ? '委外 58 天' : '廠內 40 天'}</div>
+        </div>
+        <div class="bg-white border border-[#E2E8F0] rounded-xl p-3">
+          <div class="text-[11px] font-bold text-[#718096]">安定性測試</div>
+          <div class="text-base font-extrabold tabular mt-0.5" style="color:${ct === 'new_all' ? '#5B82B8' : '#94A3B8'};">${ct === 'new_all' ? '90 天必測' : '免測 (N/A)'}</div>
+          <div class="text-[10px] text-[#A0AEC0]">${ct === 'new_all' ? '新配方' : '既有配方'}</div>
+        </div>
+        <div class="bg-white border border-[#E2E8F0] rounded-xl p-3">
+          <div class="text-[11px] font-bold text-[#718096]">瓶器相容性</div>
+          <div class="text-base font-extrabold tabular mt-0.5" style="color:${ct === 'existing_both' ? '#94A3B8' : '#D4955A'};">${ct === 'existing_both' ? '免測 (N/A)' : ct === 'existing_formula' ? '30 天' : '90 天'}</div>
+          <div class="text-[10px] text-[#A0AEC0]">${ct === 'existing_both' ? '既有瓶器' : '新瓶器'}</div>
+        </div>
+        <div class="bg-white border border-[#E2E8F0] rounded-xl p-3">
+          <div class="text-[11px] font-bold text-[#718096]">防腐挑戰性</div>
+          <div class="text-base font-extrabold tabular mt-0.5" style="color:${ct === 'new_all' ? '#7C73A8' : '#94A3B8'};">${ct === 'new_all' ? '60 天必測' : '免測 (N/A)'}</div>
+          <div class="text-[10px] text-[#A0AEC0]">${ct === 'new_all' ? 'PET 檢驗' : '既有配方'}</div>
+        </div>
+      `;
+
+      // 時間軸範圍：從今日 (2026-12-30) 與最早有效任務日期起算到目標入庫日
+      const datedTasks = tasks.filter(t => !t.exempt && t.s && t.e);
+      const minD = datedTasks.reduce((m, t) => t.s < m ? t.s : m, TODAY_STR);
+      const maxD = anchor;
+      const totalDays = Math.max(21, diffDays(minD, maxD) + 1);
+      const totalWeeks = Math.ceil(totalDays / 7);
+
+      let html = `
+        <div class="grid grid-cols-[360px_1fr] bg-[#F8F9FA] border-b border-[#E2E8F0] text-[11px] font-bold text-[#718096]">
+          <div class="py-2.5 px-4 border-r border-[#E2E8F0] flex justify-between">
+            <span>階段 / 細部任務</span><span>起訖 / 天數</span>
+          </div>
+          <div class="grid" style="grid-template-columns:repeat(${totalWeeks}, minmax(22px, 1fr))">
+            ${Array.from({ length: totalWeeks }, (_, i) => `<div class="py-2.5 text-center border-r border-[#EFF1F4]">W${i+1}</div>`).join('')}
+          </div>
+        </div>
+      `;
+
+      ['B1','B2','B3','B4','B5','B6'].forEach(bid => {
+        const meta = BUCKET_META[bid];
+        const children = tasks.filter(t => t.b === bid);
+        const activeChildren = children.filter(t => !t.exempt && t.s && t.e);
+        const allExempt = children.length > 0 && children.every(t => t.exempt);
+        const expanded = state.expandedPhases.includes(bid);
+
+        let barHtml = '';
+        let rightLabel = allExempt ? '免測略過' : '待補日期';
+        if (activeChildren.length) {
+          const pS = activeChildren.reduce((m, t) => t.s < m ? t.s : m, activeChildren[0].s);
+          const pE = activeChildren.reduce((m, t) => t.e > m ? t.e : m, activeChildren[0].e);
+          const pD = Math.max(1, diffDays(pS, pE) + 1);
+          const left = Math.max(0, (diffDays(minD, pS) / (totalWeeks * 7)) * 100);
+          const width = Math.max(2, (pD / (totalWeeks * 7)) * 100);
+          rightLabel = `${shortDate(pS)}–${shortDate(pE)} (${pD}d)`;
+
+          barHtml = expanded
+            ? `<div class="absolute flex flex-col items-start justify-center" style="left:${left}%;width:${width}%;">
+                 <span class="text-[10px] font-semibold mb-0.5 whitespace-nowrap" style="color:${meta.color};">階段區間：${pD}天</span>
+                 <div class="w-full h-[6px] rounded-[2px]" style="background:${meta.color}22;border-top:2px solid ${meta.color};border-left:2px solid ${meta.color};border-right:2px solid ${meta.color};"></div>
+               </div>`
+            : `<div class="absolute h-5 rounded-md text-white text-[10px] font-bold flex items-center px-2 whitespace-nowrap overflow-hidden" style="left:${left}%;width:${width}%;background:${meta.color}">
+                 ${shortDate(pS)} ~ ${shortDate(pE)}
+               </div>`;
+        } else if (allExempt) {
+          barHtml = `<span class="ml-4 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#EFF6F2] text-[#4B8266] border border-[#CFE2D8]">⚡ 既有配方+瓶器，本階段免測略過</span>`;
+        } else {
+          barHtml = `<span class="ml-4 text-[11px] text-[#A0AEC0]">未填寫過去日期（可於右側「排程微調」選填）</span>`;
+        }
+
+        html += `
+          <div onclick="togglePhase('${bid}')" class="grid grid-cols-[360px_1fr] border-b border-[#E2E8F0] bg-white hover:bg-[#F8F9FA] cursor-pointer items-center">
+            <div class="py-3 px-4 border-r border-[#E2E8F0] flex items-center justify-between gap-2 min-w-0">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-5 h-5 rounded-md text-[10px] flex items-center justify-center shrink-0 transition-transform ${expanded ? 'rotate-90' : ''}" style="background:${expanded ? '#EEF3F9' : '#F1F3F6'};color:${expanded ? '#5B82B8' : '#718096'};">▶</span>
+                <div class="text-[13px] font-bold truncate ${allExempt ? 'text-[#A0AEC0] line-through' : 'text-[#2D3748]'}">${meta.title}</div>
+              </div>
+              <div class="text-[10px] text-[#718096] tabular shrink-0">${rightLabel}</div>
+            </div>
+            <div class="relative h-12 flex items-center timeline-grid" style="background-size:calc(100% / ${totalWeeks}) 100%">
+              ${barHtml}
+            </div>
+          </div>
+        `;
+
+        if (expanded) {
+          children.forEach(t => {
+            const isEx = t.exempt;
+            let tBar = '';
+            if (isEx) {
+              tBar = `<span class="ml-4 text-[10px] font-semibold text-[#A0AEC0]">免測（N/A）</span>`;
+            } else if (!t.s) {
+              tBar = `<span class="ml-4 text-[10px] text-[#A0AEC0]">待補日期</span>`;
+            } else {
+              const tl = Math.max(0, (diffDays(minD, t.s) / (totalWeeks * 7)) * 100);
+              const tw = Math.max(1.8, (Math.max(1, t.d) / (totalWeeks * 7)) * 100);
+              const bg = t.fast ? '#D4955A' : meta.color;
+              tBar = t.d === 0 && t.ms
+                ? `<div class="absolute w-3 h-3 rotate-45 border-2 border-white -ml-1.5" style="left:${tl}%;background:#D4955A;"></div>`
+                : `<div class="absolute h-3.5 rounded text-white text-[9px] font-bold flex items-center px-1.5 whitespace-nowrap overflow-hidden" style="left:${tl}%;width:${tw}%;background:${bg}">${t.d}d</div>`;
+            }
+
+            html += `
+              <div class="grid grid-cols-[360px_1fr] border-b border-[#EFF1F4] ${isEx ? 'bg-[#F8F9FA]/70' : 'bg-[#FCFCFD]'} items-center">
+                <div class="py-2 pl-10 pr-4 border-r border-[#E2E8F0] flex items-center justify-between gap-2 min-w-0">
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold truncate ${isEx ? 'text-[#A0AEC0] line-through' : 'text-[#2D3748]'}">${t.fast ? '⚡ ' : ''}${esc(t.name)}</div>
+                    <div class="text-[10px] text-[#A0AEC0]">${esc(t.dept)}</div>
+                  </div>
+                  <div class="text-right text-[10px] tabular shrink-0 ${isEx ? 'text-[#A0AEC0]' : 'text-[#718096]'}">
+                    ${isEx ? 'N/A' : (t.s ? `${shortDate(t.s)}–${shortDate(t.e)}` : '待補')}
+                  </div>
+                </div>
+                <div class="relative h-9 flex items-center timeline-grid" style="background-size:calc(100% / ${totalWeeks}) 100%">
+                  ${tBar}
+                </div>
+              </div>
+            `;
+          });
+        }
+      });
+
+      document.getElementById('ganttContainer').innerHTML = html;
+    }
+
+    // ==================== ④ 素材進度（獨立頁面） ====================
+    function setAssetViewMode(m) { state.assetViewMode = m; saveState(); renderAssets(); }
+    function cycleAssetStep(skuId, stepId) {
+      const p = getSku(skuId);
+      p.assetStatus = p.assetStatus || {};
+      const order = ['todo', 'doing', 'done'];
+      const cur = p.assetStatus[stepId] || 'todo';
+      p.assetStatus[stepId] = order[(order.indexOf(cur) + 1) % order.length];
+      saveState();
+      renderAssets();
+    }
+    function renderAssets() {
+      const isBoard = state.assetViewMode !== 'gantt';
+      document.getElementById('assetModeBoard').className = isBoard ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-white' : 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-[#718096]';
+      document.getElementById('assetModeBoard').style.background = isBoard ? '#5B82B8' : 'transparent';
+      document.getElementById('assetModeGantt').className = !isBoard ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-white' : 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-[#718096]';
+      document.getElementById('assetModeGantt').style.background = !isBoard ? '#5B82B8' : 'transparent';
+      document.getElementById('assetBoardView').classList.toggle('hidden', !isBoard);
+      document.getElementById('assetGanttView').classList.toggle('hidden', isBoard);
+
+      if (isBoard) {
+        const list = state.products.slice(0, 20);
+        document.getElementById('assetBoardView').innerHTML = `
+          <div class="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse min-w-[760px]">
+                <thead>
+                  <tr class="bg-[#F8F9FA] border-b border-[#E2E8F0] text-[11px] font-bold text-[#718096]">
+                    <th class="py-3 px-4 min-w-[230px]">品項（點擊膠囊切換狀態）</th>
+                    <th class="py-3 px-3">目標交期</th>
+                    ${ASSET_STEPS.map(s => `<th class="py-3 px-2 text-center">${s.name}</th>`).join('')}
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#EFF1F4] text-xs">
+                  ${list.map(p => {
+                    const as = p.assetStatus || {};
+                    return `<tr class="hover:bg-[#F8F9FA]">
+                      <td class="py-3 px-4"><div class="font-bold text-[#2D3748]">${esc(p.name)}</div><div class="text-[11px] text-[#718096]">${esc(p.channel)}</div></td>
+                      <td class="py-3 px-3 font-bold tabular whitespace-nowrap" style="color:#4A6D9C;">${esc(p.targetDue || p.launch)}</td>
+                      ${ASSET_STEPS.map(s => {
+                        const v = as[s.id] || 'todo';
+                        const sty = v === 'done' ? 'background:#EFF6F2;color:#4B8266;border-color:#CFE2D8;' : v === 'doing' ? 'background:#FAF3EB;color:#B57A42;border-color:#EBD8C3;' : 'background:#F1F3F6;color:#94A3B8;border-color:#E2E8F0;';
+                        const txt = v === 'done' ? '已完成' : v === 'doing' ? '進行中' : '待啟動';
+                        return `<td class="py-3 px-2 text-center"><button onclick="cycleAssetStep(${p.id}, '${s.id}')" class="px-2.5 py-1 rounded-full border text-[10px] font-bold" style="${sty}">${txt}</button></td>`;
+                      }).join('')}
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      } else {
+        const sku = getSku(state.selectedSkuId);
+        document.getElementById('assetSkuSelect').innerHTML = state.products.map(p =>
+          `<option value="${p.id}" ${p.id === sku.id ? 'selected' : ''}>[${esc(p.channel)}] ${esc(p.name)}</option>`
+        ).join('');
+        const anchor = sku.anchorDate || parseLaunchToDate(sku.launch);
+        document.getElementById('assetAnchorLabel').textContent = `倒推基準：預計入庫日 ${anchor}`;
+        const totalWeeks = 8;
+        const minD = addDays(anchor, -56);
+        const as = sku.assetStatus || {};
+        let html = `
+          <div class="grid grid-cols-[260px_1fr] bg-[#F8F9FA] border-b border-[#E2E8F0] text-[11px] font-bold text-[#718096]">
+            <div class="py-2.5 px-4 border-r border-[#E2E8F0]">Bucket 7 素材步驟</div>
+            <div class="grid" style="grid-template-columns:repeat(${totalWeeks}, 1fr)">
+              ${Array.from({ length: totalWeeks }, (_, i) => `<div class="py-2.5 text-center border-r border-[#EFF1F4]">T-${totalWeeks - i}W</div>`).join('')}
+            </div>
+          </div>
+        `;
+        ASSET_STEPS.forEach(s => {
+          const sDate = addDays(anchor, -s.before);
+          const left = Math.max(0, (diffDays(minD, sDate) / (totalWeeks * 7)) * 100);
+          const width = Math.max(4, (s.days / (totalWeeks * 7)) * 100);
+          const v = as[s.id] || 'todo';
+          const bg = v === 'done' ? '#5F9E7E' : v === 'doing' ? '#D4955A' : '#C96D75';
+          html += `
+            <div onclick="cycleAssetStep(${sku.id}, '${s.id}')" class="grid grid-cols-[260px_1fr] border-b border-[#EFF1F4] hover:bg-[#F9EFF0]/40 cursor-pointer items-center">
+              <div class="py-3 px-4 border-r border-[#E2E8F0] flex justify-between items-center">
+                <div><div class="text-xs font-bold text-[#2D3748]">${s.name}</div><div class="text-[10px] text-[#718096]">${s.dept}</div></div>
+                <span class="text-[10px] text-[#718096] tabular">${shortDate(sDate)}</span>
+              </div>
+              <div class="relative h-10 flex items-center timeline-grid" style="background-size:calc(100% / ${totalWeeks}) 100%">
+                <div class="absolute h-4 rounded-md text-white text-[10px] font-bold flex items-center px-2" style="left:${left}%;width:${width}%;background:${bg}">${s.days}d</div>
+              </div>
+            </div>
+          `;
+        });
+        document.getElementById('assetGanttBox').innerHTML = html;
+      }
+    }
+
+    // ==================== DRAWER: 單品快改 ====================
+    function openSkuDrawer(id) {
+      closeAllDrawers();
+      activeDrawerSkuId = Number(id);
+      const p = getSku(id);
+      document.getElementById('sdChannel').textContent = p.channel;
+      document.getElementById('sdTitle').textContent = p.name;
+      document.getElementById('sdPM').innerHTML = PM_OPTIONS.map(x => `<option value="${x}" ${sanitizePM(p.pm) === x ? 'selected' : ''}>${x}</option>`).join('');
+      document.getElementById('sdRD').innerHTML = RD_OPTIONS.map(x => `<option value="${x}" ${sanitizeRD(p.rd) === x ? 'selected' : ''}>${x}</option>`).join('');
+      document.getElementById('sdChangeType').value = p.changeType || 'new_all';
+      document.getElementById('sdMode').value = p.mode || 'tbd';
+      document.getElementById('sdStatus').value = deriveStatus(p);
+      document.getElementById('sdLaunch').value = p.targetDue || p.launch || '';
+      document.getElementById('sdAnchorDate').value = p.anchorDate || parseLaunchToDate(p.launch);
+      document.getElementById('sdNote').value = p.note || '';
+      renderDrawerChecks(p);
+      document.getElementById('drawer-overlay').classList.add('open');
+      document.getElementById('skuDrawer').classList.add('open');
+    }
+    function renderDrawerChecks(p) {
+      const checks = p.checks || Array(10).fill(0);
+      document.getElementById('sdChecksGrid').innerHTML = CHECK_NAMES.map((lbl, i) => {
+        const v = checks[i] || 0;
+        const sty = v === 1 ? 'background:#EFF6F2;border-color:#CFE2D8;color:#4B8266;' : v === 2 ? 'background:#FAF3EB;border-color:#EBD8C3;color:#B57A42;' : 'background:#FFFFFF;border-color:#E2E8F0;color:#718096;';
+        return `<button onclick="cycleDrawerCheck(${i})" class="px-3 py-2 rounded-lg border text-xs font-bold flex items-center justify-between" style="${sty}"><span>${lbl}</span><span>${v === 1 ? 'V' : v === 2 ? 'TBC' : '-'}</span></button>`;
+      }).join('');
+    }
+    function cycleDrawerCheck(idx) {
+      const p = getSku(activeDrawerSkuId);
+      p.checks = p.checks || Array(10).fill(0);
+      p.checks[idx] = (p.checks[idx] + 1) % 3;
+      saveState(); renderDrawerChecks(p); renderTable();
+    }
+    function saveSkuDrawerField(field, val) {
+      const p = getSku(activeDrawerSkuId);
+      p[field] = val;
+      if (field === 'changeType') p.manualChangeType = true;
+      if (field === 'launch') { p.targetDue = val; p.anchorDate = parseLaunchToDate(val); }
+      saveState(); refreshActiveViews(); toast('已儲存變更');
+    }
+    function jumpFromDrawerTo(tab) { state.selectedSkuId = activeDrawerSkuId; closeAllDrawers(); switchTab(tab); }
+
+    // ==================== DRAWER: ⚙️ 排程微調與雲端連線 ====================
+    function openSettingsDrawer() {
+      closeAllDrawers();
+      syncSettingsDrawer();
+      document.getElementById('drawer-overlay').classList.add('open');
+      document.getElementById('settingsDrawer').classList.add('open');
+    }
+    function onSelectSettingsSku(id) { state.selectedSkuId = Number(id); saveState(); syncSettingsDrawer(); refreshActiveViews(); }
+    function syncSettingsDrawer() {
+      document.getElementById('gasUrlInput').value = getGasUrl();
+      const sku = getSku(state.selectedSkuId);
+      document.getElementById('setSkuSelect').innerHTML = state.products.map(p =>
+        `<option value="${p.id}" ${p.id === sku.id ? 'selected' : ''}>[${esc(p.channel)}] ${esc(p.name)}</option>`
+      ).join('');
+
+      document.querySelectorAll('.opt-ct').forEach(b => {
+        const act = b.dataset.ct === (sku.changeType || 'new_all');
+        b.style.background = act ? '#EFF6F2' : '#FFFFFF';
+        b.style.borderColor = act ? '#5F9E7E' : '#E2E8F0';
+        b.style.color = act ? '#4B8266' : '#4A5568';
+      });
+      document.querySelectorAll('.opt-mode').forEach(b => {
+        const act = b.dataset.mode === sku.mode;
+        b.style.background = act ? '#EEF3F9' : '#FFFFFF';
+        b.style.borderColor = act ? '#5B82B8' : '#E2E8F0';
+        b.style.color = act ? '#4A6D9C' : '#718096';
+      });
+
+      document.getElementById('setAnchorInput').value = sku.anchorDate || parseLaunchToDate(sku.launch);
+      const md = sku.manualDates || { kickoff:'', formula:'' };
+      document.getElementById('ovKickoff').value = md.kickoff || '';
+      document.getElementById('ovFormula').value = md.formula || '';
+      document.getElementById('setFastCheckbox').checked = sku.fastTrack !== false;
+    }
+
+    function setSkuChangeType(ct) {
+      const sku = getSku(state.selectedSkuId);
+      sku.changeType = ct;
+      sku.manualChangeType = true;
+      saveState(); syncSettingsDrawer(); refreshActiveViews();
+      toast('已更新變動度並重算甘特圖三測');
+    }
+    function setGanttMode(m) { getSku(state.selectedSkuId).mode = m; saveState(); syncSettingsDrawer(); refreshActiveViews(); }
+    function setGanttAnchor(v) { if (!v) return; getSku(state.selectedSkuId).anchorDate = v; saveState(); refreshActiveViews(); }
+    function setManualDate(k, v) {
+      const sku = getSku(state.selectedSkuId);
+      sku.manualDates = sku.manualDates || { kickoff:'', formula:'' };
+      sku.manualDates[k] = v;
+      saveState(); refreshActiveViews();
+    }
+    function toggleFastTrack(c) { getSku(state.selectedSkuId).fastTrack = !!c; saveState(); refreshActiveViews(); }
+    function closeAllDrawers() {
+      document.getElementById('drawer-overlay').classList.remove('open');
+      document.getElementById('skuDrawer').classList.remove('open');
+      document.getElementById('settingsDrawer').classList.remove('open');
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'NB_2027_NPD_v8_6_backup.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      toast('已匯出 JSON 備份');
+    }
+    function openResetModal() { document.getElementById('resetModal').classList.remove('hidden'); document.getElementById('resetModal').classList.add('flex'); }
+    function closeResetModal() { document.getElementById('resetModal').classList.add('hidden'); document.getElementById('resetModal').classList.remove('flex'); }
+    function confirmReset() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = buildDefaultState();
+      saveState();
+      closeResetModal();
+      closeAllDrawers();
+      switchTab('overview');
+      toast('已重置為預設資料');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      setupDropZone();
+      switchTab(state.currentTab || 'overview');
+      const savedUrl = getGasUrl();
+      if (savedUrl) {
+        updateCloudBadge(state.lastSyncedAt ? `☁️ 已同步 ${state.lastSyncedAt}` : '☁️ 已綁定 API', state.lastSyncedAt ? 'ok' : 'idle');
+        syncFromGoogleSheets(savedUrl);
+      } else {
+        updateCloudBadge('☁️ 尚未綁定 API', 'idle');
+      }
+    });
+  </script>
+</body>
+</html>
