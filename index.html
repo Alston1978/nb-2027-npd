@@ -704,14 +704,37 @@
       toast('已清除 API 網址設定');
     }
 
+    // Apps Script sends no usable CORS headers on redirects, so the data is read with JSONP (a <script> tag).
+    function loadJsonp(url, timeoutMs = 30000) {
+      return new Promise((resolve, reject) => {
+        const name = `__gas_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+        const script = document.createElement('script');
+        let settled = false;
+        const finish = (error, data) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          script.remove();
+          window[name] = () => {}; // a late reply must not throw
+          error ? reject(error) : resolve(data);
+        };
+        const hint = '請確認 Apps Script 部署的存取權限為「任何人」，且已部署支援 callback 的新版本';
+        const timer = setTimeout(() => finish(new Error('連線逾時。' + hint)), timeoutMs);
+        window[name] = data => finish(null, data);
+        script.onload = () => finish(new Error('回應不是 JSONP。' + hint));
+        script.onerror = () => finish(new Error('無法載入。' + hint));
+        const sep = url.includes('?') ? '&' : '?';
+        script.src = `${url}${sep}callback=${name}&t=${Date.now()}`;
+        document.head.appendChild(script);
+      });
+    }
+
     async function syncFromGoogleSheets(url) {
       const btn = document.getElementById('btnCloudSync');
       btn.textContent = '⏳ 同步中...';
       updateCloudBadge('☁️ 同步中...', 'idle');
       try {
-        const res = await fetch(url, { method: 'GET', cache: 'no-store' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const json = await res.json();
+        const json = await loadJsonp(url);
         if (!json.ok || !Array.isArray(json.rows)) throw new Error(json.error || '回傳格式不正確');
 
         const parsed = parseSheetRowsMatrix(json.rows);
