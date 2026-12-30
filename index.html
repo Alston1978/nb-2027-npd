@@ -1493,7 +1493,27 @@
       toast('已重置為預設資料');
     }
 
+    // 唯讀版：網址加 ?view 即停用所有編輯（僅防誤改；資料權限仍由試算表與金鑰控管）
+    const VIEW_ONLY = new URLSearchParams(location.search).has('view');
+    function applyViewOnly() {
+      if (!VIEW_ONLY) return;
+      ['saveSkuDrawerField', 'cycleDrawerCheck', 'cycleAssetStep', 'handleFileSelect', 'parseXlsxFile',
+       'setSkuChangeType', 'setGanttMode', 'setGanttAnchor', 'setManualDate', 'toggleFastTrack',
+       'openResetModal', 'confirmReset'].forEach(name => { window[name] = () => {}; });
+      document.querySelectorAll('[onchange^="saveSkuDrawerField"]').forEach(el => { el.disabled = true; });
+      const style = document.createElement('style');
+      style.textContent = `
+        #dropZone, [onclick*="xlsxFileInput"], section [onclick="openSettingsDrawer()"],
+        #settingsDrawer .overflow-y-auto > div:not(:first-child),
+        [onclick="exportJSON()"], [onclick="openResetModal()"] { display: none !important; }
+        [onclick^="cycleDrawerCheck"], [onclick^="cycleAssetStep"] { pointer-events: none; }`;
+      document.head.appendChild(style);
+      document.getElementById('cloudStatusBadge').insertAdjacentHTML('beforebegin',
+        '<span class="px-2 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap" style="background:#FAF3EB;color:#8A5A0A;border-color:#D4955A;">👁 唯讀版</span>');
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
+      applyViewOnly();
       setupDropZone();
       switchTab(state.currentTab || 'overview');
       const savedUrl = getGasUrl();
